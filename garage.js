@@ -48,19 +48,15 @@ view.onpointermove=e=>{if(turning)spin+=e.movementX*.01}
 view.onlostpointercapture=()=>turning=false
 badge()
 function race3d(now,steer){
-let others=[],place=1
-if(online)room.players.forEach((p,i)=>{if(room.me===i||(!p.finish&&inactive(p)))return
-let dist=Math.min(3600,p.d+Math.min(.38,Math.max(0,(Date.now()+offset-p.t)/1000))*p.v)
-if(dist>d)place++
-if(p.finish)return
-dist+=gridGap(room.me)-gridGap(i)
-if(!p.d&&!p.v)p={...p,x:grid(i,room.players.length)}
-if(dist>=d-2&&dist<d+210&&!(Math.abs(dist-d)<3.8&&Math.abs(p.x-x)<.21))others.push({...p,i,d:dist})})
+const rivals=opponents()
+const place=1+rivals.filter(p=>p.finish||p.d>d).length
+// Keep nearby ghost cars in the scene even while the two bodies overlap.
+const others=rivals.filter(p=>p.z>=d-4&&p.z<d+230).map(p=>({...p,d:p.z}))
 window.vrBrake=!!(keys.KeyS||keys.ArrowDown);window.gridReady=now>=start;vr.render(d,x,v,steer,selected,others)
 let W=Math.round(900*innerWidth/innerHeight),C=W/2,yellow='#ffda32',bg='#06101edb'
 if(cv.width!==W||cv.height!==900){cv.width=W;cv.height=900}
 g.clearRect(0,0,W,900);fx(W,C,now,steer)
-for(let p of others)if(p.u>-1&&p.u<1){let a=C+p.u*C,b=450-450*p.y;rect(bg,a-59,b-22,118,26);txt(p.name,a,b-3,17)}
+for(let p of others)if(p.u>-1&&p.u<1&&p.y>-1&&p.y<1&&(window.viewMode!==2||p.d>d+1.1)){let a=C+p.u*C,b=450-450*p.y;rect(bg,a-59,b-22,118,26);txt(p.name,a,b-3,17)}
 rect(bg,18,18,Math.min(230,W*.36),85)
 txt(online?'P'+place+' / '+room.players.length:'TIME TRIAL',31,56,Math.min(W*.052,36),yellow,'left')
 txt(clock(now-start),31,86,25,'white','left')
@@ -74,6 +70,10 @@ if(W>850){
 rect(bg,22,704,210,171);g.beginPath()
 for(let i=0;i<=3600;i+=24){let p=vr.point(i);g.lineTo(87+p.x*.115,768+p.z*.115)}
 g.lineWidth=4;g.strokeStyle='#fff';g.stroke()
+for(const rival of rivals){
+ let q=vr.point(rival.d)
+ g.fillStyle=fleet[rival.car||0][1];g.beginPath();g.arc(87+q.x*.115,768+q.z*.115,5,0,7);g.fill();g.strokeStyle='white';g.lineWidth=1;g.stroke()
+}
 let p=vr.point(d);g.fillStyle=yellow;g.beginPath();g.arc(87+p.x*.115,768+p.z*.115,7,0,7);g.fill()
 txt(Math.floor(d)+' / 3600 M',124,862,20)}
 if(Math.abs(x)>.92)txt('OFF TRACK',C,185,42,yellow)

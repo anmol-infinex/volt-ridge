@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),m=$('main'),menu=m.innerHTML,cv=$('#hud'),g=cv.getContext('2d'),keys={},key=crypto.randomUUID().replaceAll('-','')
-let room=null,online=false,run=false,offset=0,d=0,x=0,v=0,start=0,last=0,finish=0,engine,gain,active=false,timer,session=0,stamp=0
+let room=null,online=false,run=false,offset=0,d=0,x=0,v=0,start=0,last=0,finish=0,engine,gain,active=false,timer,session=0,stamp=0,halfRTT=0
 const clock=t=>(Math.max(0,t)/1000).toFixed(2)+' s',back='<button onclick="home()">Back to menu</button>'
 function panel(html){m.className='panel';m.innerHTML=html+'<div id=error role=alert></div>';m.scrollTop=0}
 function home(){$('#display').disabled=false;
@@ -43,17 +43,64 @@ let failures=0
 function grid(i,n){return n<=2?(i?0.36:-0.36):((i%5)-Math.min(4,n-1)/2)*.38}
 function inactive(p){return !!p.left||room.now-p.t>15000}
 function gridGap(i){return Math.floor(i/5)*6*Math.max(0,1-d/120)}
+// Race slots are stable once the grid locks. Keep display state separate
+// from server positions, which still determine the official finish order.
+const tracks=new Map()
+function opponents(){
+ const time=performance.now(),cars=[]
+ if(!online)return cars
+ room.players.forEach((p,i)=>{
+  if(i===room.me||(!p.finish&&inactive(p)))return
+  let s=tracks.get(i)
+  if(!s){
+   s={t:-Infinity,frame:time}
+   tracks.set(i,s)
+  }
+  if(p.t>s.t||(!s.finished&&p.finish)){
+   const lane=p.d||p.v?p.x:grid(i,room.players.length)
+   const interval=(p.t-s.t)/1000
+   s.side=interval>.04&&interval<1?Math.max(-1.8,Math.min(1.8,(lane-s.lane)/interval)):0
+   s.lane=lane
+   s.t=p.t
+   s.distance=p.d
+   s.speed=p.finish?0:p.v
+   s.finished=!!p.finish
+   // Anchor each unique sample once. Duplicate polls must not reset its age.
+   s.received=stamp-Math.max(0,room.now-p.t)-halfRTT
+  }
+  const age=Math.max(0,(time-s.received)/1000)
+  const dt=Math.max(0,(time-s.frame)/1000)
+  s.frame=time
+  // Coast through short gaps, then ease to rest on a lost connection.
+  const horizon=Math.min(age,.8)+.4*(1-Math.exp(-Math.max(0,age-.8)/.4))
+  const target=Math.min(3600,s.distance+s.speed*horizon)
+  const lane=Math.max(-1.32,Math.min(1.32,s.lane+s.side*Math.min(age,.12)))
+  if(s.d===undefined){
+   s.d=target;s.x=lane
+  }else{
+   const speed=s.speed*Math.exp(-Math.max(0,age-.8)/.4)
+   const correction=Math.max(-Math.max(3,speed*.65),Math.min(32,(target-s.d-speed*dt)*5))
+   s.d=Math.min(3600,s.d+(speed+correction)*Math.min(dt,.1))
+   s.x+=(lane-s.x)*(1-Math.exp(-12*dt))
+  }
+  cars.push({...p,i,d:s.d,x:s.x,z:s.d+gridGap(room.me)-gridGap(i)})
+ })
+ return cars
+}
 async function sync(){
+const sentAt=performance.now()
 let s=session,action=run?'tick':'poll'
 try{let a=await api(action,{d,v,x});if(session!==s)return
+if(run&&!a.start){timer=setTimeout(sync,0);return}
 failures=0;room=a;stamp=performance.now()
+halfRTT=Math.min(300,(stamp-sentAt)/2)
 if(!run&&a.start)begin(a.start)
 else if(!run)list()
 if(finish&&a.players[a.me]?.finish){results();if(a.players.every(p=>p.finish||inactive(p)))return}
 }catch(e){if(session!==s)return;if(++failures>=4){home();panel('<h2>Disconnected</h2><p>Could not reach the room. Please reconnect.</p>'+back);return}}
-timer=setTimeout(sync,run&&!finish?165:850)}
+timer=setTimeout(sync,run&&!finish?Math.max(16,120-(performance.now()-sentAt)):850)}
 function solo(){offset=0;begin(Date.now()+3000)}
-function begin(t){onblur();start=t;d=v=finish=0;x=online?grid(room.me,room.players.length):0;run=true;document.body.className='racing';last=performance.now();requestAnimationFrame(frame)}
+function begin(t){tracks.clear();stamp=performance.now();onblur();start=t;d=v=finish=0;x=online?grid(room.me,room.players.length):0;run=true;document.body.className='racing';last=performance.now();requestAnimationFrame(frame)}
 window.addEventListener('pagehide',()=>{if(online&&room&&!finish)navigator.sendBeacon('/sync',new Blob([JSON.stringify({action:'leave',code:room.code,key})],{type:'application/json'}))})
 function results(){
 document.body.className='';if(gain)gain.gain.value=0
@@ -141,10 +188,10 @@ if(n%22===0&&abs(bend(n))>.42&&s*bend(n)<0){rect('#101925',u-r*.12,b-r*.55,r*.24
 if(n===3600){for(let s of [-1,1])rect('#161824',a+r*s*1.1-r*.04,b-r,r*.08,r);rect('#131627',a-r*1.2,b-r,2.4*r,.25*r);txt(n?'FINISH':'VOLT RIDGE',a,b-.8*r,.21*r,yellow)}}
 let pos=1
 if(online){
-let rivals=room.players.filter((p,i)=>i!==room.me&&room.now-p.t<15000).sort((a,b)=>b.d-a.d)
-for(let p of rivals){let gap=p.d+Math.min(.42,(performance.now()-stamp)/1000)*p.v-d
-if(gap>0)pos++
-if(gap< -2||gap>230)continue
+let rivals=opponents().sort((a,b)=>b.z-a.z)
+for(let p of rivals){let gap=p.z-d
+if(p.d>d||p.finish)pos++
+if(gap< -3||gap>230)continue
 let [a,b,r]=point(gap);a+=p.x*r;car(a,b,.48*r,fleet[p.car||0][1]);txt(p.name,a,b-.29*r-6,Math.max(16,r*.055),yellow)}}
 car(C,744,.48*R,fleet[selected][1],steer*.035)
 rect('#031423b5',0,0,W,96)
