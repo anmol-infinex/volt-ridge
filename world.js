@@ -13,27 +13,93 @@ function box(p,c,x,y,z,w,h,l){let a=mesh(p,cube,c,x,y,z);a.scale.set(w,h,l);retu
 function batch(group){
  let by=new Map()
  for(let a of [...group.children])if(a.isMesh){a.updateMatrix();let ar=by.get(a.material)||[];ar.push(a.geometry.clone().applyMatrix4(a.matrix));by.set(a.material,ar);group.remove(a)}
- for(let [m,geos] of by){for(let geo of geos)geo.deleteAttribute("uv");mesh(group,mergeGeometries(geos),m)}
+ for(let [m,geos] of by){if(!m.map)for(let geo of geos)geo.deleteAttribute("uv");mesh(group,mergeGeometries(geos),m)}
 }
 function banner(word,bg='#121922',fg='#ffda23'){
 return new T.MeshBasicMaterial({map:tex(1024,128,(c,w,h)=>{c.fillStyle=bg;c.fillRect(0,0,w,h);c.fillStyle=fg;c.font='italic 1000 94px Arial';c.textAlign='center';c.fillText(word,512,96,968)})})}
-let black=metal(0x101319,.32,.35),glass=metal(0x172434,.78,.12),chrome=metal(0x93999f),lamp=flat(0xff1928),white=flat(0xfffff0)
+let black=metal(0x101319,.32,.35),glass=metal(0x23364a,.67,.095),chrome=metal(0x93999f),lamp=flat(0xff1928),white=flat(0xfffff0)
 let shade=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:tex(128,128,c=>{let g=c.createRadialGradient(64,64,14,64,64,64);g.addColorStop(0,'#000f');g.addColorStop(.6,'#000b');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(0,0,128,128)})})
-function shell(parent,paint,rows){
- let points=[],idx=[]
- if(rows.length>4){
- let src=rows,curve=new T.CatmullRomCurve3(rows.map(([z,w,b,h])=>vec(z,w,h)))
- rows=Array.from({length:(src.length-1)*3+1},(_,i)=>{
- let p=curve.getPoint(i/((src.length-1)*3)),a=src[Math.floor(i/3)],b=src[Math.min(src.length-1,Math.ceil(i/3))]
- return [p.x,p.y,a[2]+(b[2]-a[2])*(i%3)/3,p.z,a[4]||.78]})
+// Windscreen base, roof length, glazing width, rear rake and overall proportions.
+const shapes=[
+ [-1.19,.63,.609,1.55,1.025,1.04],[-.91,.79,.686,1.36,.976,1.056],
+ [-.76,.52,.647,1.47,.993,1.082],[-1.01,.51,.629,1.805,.975,.982],
+ [-1.15,.54,.61,1.54,1.009,1.023],[-1.23,.56,.584,1.6,1,.997],
+ [-.94,.85,.687,1.45,.986,1.06],[-.81,.57,.629,1.665,.994,1.051],
+ [-1.04,.72,.634,1.84,1.04,1.028],[-1.16,.57,.6,1.45,1.019,1.026]]
+function canopy(model,id,paint,h,roof,back){
+ const [start,len,w,end]=shapes[id],a=roof-.215,b=a+len
+ const sections=[[start,.693,.82],[start+.172,.815,.813],[a-.149,h-.066,w+.068],[a,h-.002,w],[a+len*.42,h+.021,w-.006],[b,h-.002,w],[b+.15,h-.053,w+.044],[end-.26,back+.055,.784],[end,back-.049,.84]]
+ const spline=new T.CatmullRomCurve3(sections.map(p=>vec(...p))),N=window.vrLow?16:40
+ const ranges=[[],[],[]],pts=[], rails=[[],[]]
+ for(let i=0;i<=N;i++){
+ let {x:z,y:top,z:r}=spline.getPoint(i/N),belt=.683+(back-.76)*max(0,z/end),base=.864+.023*cos(z*4)
+ let half=[[base-.01,belt-.089],[base,belt+.016],[r+.044,top-.056],[r,top-.011],[r*.899,top+.003],[r*.69,top+.017],[0,top+.024]]
+ let row=half.map(([x,y])=>[-x,y]).concat(half.slice(0,6).reverse())
+ for(let [x,y] of row)pts.push(x,y,z)
+ if(i)for(let j=0;j<12;j++){
+ let k=(i-1)*13+j,e=min(j,11-j),side=e<2,frame=e===2||side&&z>b+.105||e>2&&z>a&&z<=b
+ let band=frame?1:e===3||e===0?2:0
+ ranges[band].push(k,k+13,k+1,k+1,k+13,k+14)}
+ if(z>a-.17&&z<b+.17)for(let j of [0,1])rails[j].push(vec((2*j-1)*r*.886,top+.006,z))
  }
- rows.forEach(([z,w,b,h,f=.78],i)=>{
- let profile=[[-.84,b],[-1,b+.09],[-1,h-.115],[-.93,h-.032],[-f,h],[0,h+.018],[f,h],[.93,h-.032],[1,h-.115],[1,b+.09],[.84,b]]
- for(let [a,y] of profile)points.push(a*w,y,z)
- if(i)for(let j=0;j<10;j++){let a=(i-1)*11+j;idx.push(a,a+11,a+1,a+1,a+11,a+12)}
- })
- for(let i of [0,rows.length-1])for(let j=1;j<10;j++){let a=i*11;idx.push(a,a+j+(i?1:0),a+j+(i?0:1))}
- let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setIndex(idx);geo.computeVertexNormals();paint.side=T.DoubleSide;mesh(parent,geo,paint)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setIndex(ranges.flat());g.computeVertexNormals()
+ ;[glass,paint,black].forEach((m,i)=>{m.side=T.DoubleSide;mesh(model,g.clone().setIndex(ranges[i]),m)})
+ for(let r of rails)mesh(model,new T.TubeGeometry(new T.CatmullRomCurve3(r),12,.007,4),black)
+ for(let s of [-1,1]){
+ function line(m,r,...p){mesh(model,new T.TubeGeometry(new T.CatmullRomCurve3(p.map(([x,y,z])=>vec(s*x,y,z))),10,r,6),m)}
+ line(paint,.023,[.849,.725,start+.052],[w+.071,h-.111,a-.204],[w,h-.015,a])
+ if([1,2,3,6,7].includes(id))line(black,.024,[.88,.71,b-.22],[w+.032,h-.055,b-.099],[w,h-.018,b-.088])
+ const mz=start+.329
+ line(black,.018,[.841,.751,mz+.062],[.965,.794,mz],[1.051,.826,mz])
+ for(let [m,y,zz,xr,yr,zr] of [[black,.834,0,.124,.058,.082],[paint,.853,-.011,.123,.052,.078],[chrome,.833,.069,.092,.036,.016]]){
+ let mirror=mesh(model,new T.SphereGeometry(1,12,7),m,s*1.054,y,mz+zz);mirror.scale.set(xr,yr,zr);mirror.rotation.y=-s*.18}
+ }
+}
+function fascia(model,id,paint,back,wing){
+ const silver=metal(0x515966,.75,.27)
+ for(let s of [-1,1]){
+ function sweep(m,r,...p){mesh(model,new T.TubeGeometry(new T.CatmullRomCurve3(p.map(([x,y,z])=>vec(s*x,y,z))),12,r,6),m)}
+ const round=id===3||id===8
+ if(round){
+ for(let j=0;j<(id===8?4:1);j++){
+ let x=s*(id===8?.525+j*.093:.706),y=id===8?.477:.525
+ for(let [m,r,z] of [[black,.117,-2.285],[chrome,.095,-2.301],[glass,.087,-2.314],[white,.053,-2.349]]){
+ let o=mesh(model,new T.SphereGeometry(1,14,8),m,x,y,z);o.scale.set(r*(id===8?.41:1),r*(id===8?.47:1.06),r*.84);o.rotation.x=.5}
+ if(id===3)mesh(model,new T.TorusGeometry(.096,.009,6,32),white,x,y,-2.356).rotation.x=.45}
+ }else{
+ let rise=[.142,.047,.095,0,.22,.177,.137,.059,0,.101][id]
+ let trace=[[.405,.472,-2.343],[.59,.48,-2.336],[.814,.502,-2.322],[.898,.5+rise,-2.24+rise*.78]]
+ sweep(black,.045,...trace)
+ sweep(white,.013,...trace.map(([x,y,z])=>[x,y-.005,z-.044]))
+ if([0,5,9].includes(id))sweep(white,.011,[.608,.48,-2.38],[.744,.54,-2.339],[.837,.558,-2.305])
+ else for(let x of [.536,.704])sweep(white,.011,[x-.041,.512,-2.364],[x,.479,-2.38],[x+.05,.51,-2.353])
+ }
+ if(id===1){
+ box(model,black,s*.185,.35,-2.354,.34,.304,.067)
+ for(let j=0;j<6;j++)box(model,silver,s*(.045+j*.055),.351,-2.392,.012,.256,.014)
+ }else{
+ sweep(paint,.023,[.063,.165,-2.371],[.412,.175,-2.358],[.521,.379,-2.345],[.815,.411,-2.311])
+ for(let j=0;j<5;j++)box(model,silver,s*(.041+j*.081),.299,-2.335,.013,.155,.014).rotation.z=s*.21
+ }
+ for(let j=0;j<3;j++)box(model,silver,s*.67,.25+.04*j,-2.347,.227,.01,.012)
+ sweep(black,.023,[.938,.176,-2.102],[.913,.137,-2.288],[.626,.121,-2.394],[0,.12,-2.399])
+ sweep(paint,.029,[.96,.361,2.132],[.787,.384,2.219],[.495,.412,2.229],[0,.409,2.225])
+ sweep(silver,.012,[.9,.296,2.245],[.784,.157,2.277],[.403,.142,2.309])
+ let pipes=[[.112],[.533,.741],[.583,.782],[.129],[.641],[.109],[.537,.754],[.612],[.103,.302],[.118]][id]
+ for(let x of pipes){
+ let r=pipes.length>1?.083:.099
+ mesh(model,new T.TorusGeometry(r,.013,6,24),chrome,s*x,.267,2.303)
+ mesh(model,new T.CircleGeometry(r,24),black,s*x,.267,2.301)
+ mesh(model,new T.CylinderGeometry(r,r,.12,24),silver,s*x,.267,2.236).rotation.x=PI/2}
+ if(wing){
+ sweep(black,.024,[0,back+wing,1.995],[.66,back+wing+.007,1.995],[1.01,back+wing+.037,2.019])
+ box(model,black,s*.565,back+wing*.45,1.92,.036,wing+.099,.156).rotation.x=.24
+ box(model,black,s*1.011,back+wing+.023,1.92,.022,.122,.352).rotation.x=-.19
+ box(model,paint,s*1.024,back+wing+.054,1.92,.007,.013,.301).rotation.x=-.19}
+ }
+ if(wing)box(model,black,0,back+wing,1.91,2.028,.036,.222).rotation.x=-.125
+ else box(model,paint,0,back-.037,2.123,1.839,.042,.145).rotation.x=-.16
 }
 // Sample the body across sculpted longitudinal sections. Each edge follows the wheel openings.
 function coach(model,id,paint,back){
@@ -43,7 +109,7 @@ function coach(model,id,paint,back){
  let curve=new T.CatmullRomCurve3(station.map(a=>vec(...a))),pts=[],index=[],strips=[[],[]],lines=[[],[]],n=window.vrLow?42:76
  for(let i=0;i<=n;i++){
  let {x:z,y:w,z:h}=curve.getPoint(i/n),q=min(abs(z+1.42),abs(z-1.37))
- let arch=q<.414?.365+Math.sqrt(.414**2-q*q):.155
+ let arch=q<.405?.365+Math.sqrt(.405**2-q*q):.155
  let low=max(.149,arch),mid=low+(h-low)*.58,lip=low+(h-low)*.88
  let shoulder=max(h,low+.028)
  let section=[[.94,low],[1.0,low+.012],[1.006,mid],[1.009,lip],[.989,shoulder-.014],[.95,shoulder+.012],[.88,shoulder+.022],[.775,shoulder+.008],[.636,shoulder-.028],[.42,shoulder-.038],[.19,shoulder-.03],[0,shoulder-.025]]
@@ -69,10 +135,6 @@ function detail(model,id,paint,h,roof,back,wing){
  let line=(mat,r,...p)=>tube(mat,r,...p.map(([x,y,z])=>[x*s,y,z]))
  line(black,.019,[.94,.213,-.94],[.977,.212,-.62],[.99,.194,.35],[1.027,.279,.893])
  line(paint,.014,[.956,.203,-.91],[.988,.198,-.44],[1.005,.187,.46],[1.034,.264,.895])
- line(black,.012,[.79,.743,-.95],[.603,h-.036,-.37+roof],[.589,h+.013,.39+roof],[.76,back+.022,1.243])
- line(paint,.025,[.847,.742,-1.011],[.678,h-.074,-.426+roof],[.606,h-.01,-.265+roof])
- line(trim,.012,[.848,.742,-1.08],[.793,.762,-.34],[.788,.756,.18],[.84,back-.032,.936])
- line(black,.028,[.785,.766,.274+roof],[.69,h-.11,.29+roof],[.639,h-.02,.34+roof])
  line(black,.012,[.944,.225,-.812],[.984,.407,-.842],[.967,.664,-.893])
  let l=back-.24
  if([4,6,9].includes(id)){
@@ -85,13 +147,6 @@ function detail(model,id,paint,h,roof,back,wing){
  line(lamp,.025,...points);line(pearl,.006,...points.map(([a,b,c])=>[a,b,c+.024]))
  if(!id)line(lamp,.016,[.554,l+.04,2.23],[.638,l-.04,2.23],[.842,l-.059,2.23])
  }
- line(black,.033,[.34,.461,-2.327],[.66,.474,-2.319],[.844,.482,-2.308],[.899,.569,-2.217])
- line(white,.012,[.39,.471,-2.359],[.649,.483,-2.35],[.829,.493,-2.342],[.891,.573,-2.25])
- line(black,.009,[.467,.308,-2.347],[.421,.28,-2.347],[.375,.218,-2.346])
- for(let a=0;a<4;a++)box(model,trim,s*(.11+a*.074),.315,-2.342,.021,.16,.021).rotation.z=s*.24
- for(let a=0;a<3;a++)box(model,trim,s*.62,.298+a*.036,-2.345,.237,.008,.01)
- line(black,.024,[.92,.195,-2.089],[.921,.144,-2.285],[.656,.128,-2.397],[.05,.126,-2.41])
- line(trim,.012,[.85,.307,2.248],[.751,.178,2.264],[.46,.172,2.307])
  if(wing)line(trim,.013,[.334,back-.047,1.965],[.535,back+.054,1.903],[.563,back+wing,1.903])
  }
  box(model,black,0,back-.081,2.14,1.83,.031,.154)
@@ -105,15 +160,22 @@ function vehicle(id){
  let sh=mesh(car,plane,shade,0,.015,0);sh.rotation.x=-PI/2;sh.scale.set(3.65,6.8,1)
  coach(model,id,paint,back)
  if(!window.vrLow)detail(model,id,paint,h,roof,back,wing)
- shell(model,glass,[[-1.12,.84,.57,.76],[-.42+roof,.79,.61,h-.06,.6],[-.14+roof,.77,.61,h,.68],[.54+roof,.76,.61,h-.01,.68],[1.46,.86,.6,back-.015]])
- shell(model,paint,[[-.43+roof,.63,h-.088,h-.04],[-.16+roof,.68,h-.1,h+.026],[.56+roof,.66,h-.09,h+.019],[.71+roof,.64,h-.12,h-.045]])
+ canopy(model,id,paint,h,roof,back)
+ fascia(model,id,paint,back,wing)
+ car.scale.set(shapes[id][4],1,shapes[id][5])
  let plate=banner('VOLT  '+String(id+1).padStart(2,'0'),'#101620','#f0eee5')
-let tag=mesh(car,plane,plate,0,back-.305,2.207);tag.scale.set(.435,.102,1)
-for(let i=0;i<6;i++)box(model,black,0,back+.013-i*.005,1.48+i*.063,1.01-i*.04,.018,.031)
+let tag=mesh(model,plane,plate,0,back-.277,2.245);tag.scale.set(.435,.102,1)
+if([0,4,5,9].includes(id))for(let i=0;i<6;i++)box(model,black,0,back+.077-i*.016,1.473+i*.076,1.05-i*.054,.024,.051).rotation.x=.22
 for(let i=-7;i<=7;i++)box(model,black,i*.065,.354,2.204,.021,.077,.025).rotation.z=.28
 for(let i of [-1,1]){
- box(model,black,i*.988,.395,.57,.048,.225,.44).rotation.x=.37
- for(let j=0;j<3;j++)box(model,chrome,i*1.014,.335+j*.05,.6,.009,.011,.26)
+ if([0,3,4,5,8,9].includes(id)){
+ let opening=id===8?[[.269,.38],[.315,.714],[.548,.859],[.648,.752],[.612,.512],[.483,.427]]:[[.245,.276],[.268,.653],[.569,.866],[.634,.823],[.477,.631],[.342,.348]]
+ let edge=opening.map(([y,z])=>vec(i*(1.004+.047*(z-.276)),y,z))
+ let inlet=new T.BufferGeometry().setFromPoints(edge)
+ inlet.setIndex([0,1,2,0,2,4,2,3,4,0,4,5]);inlet.computeVertexNormals()
+ mesh(model,inlet,black)
+ mesh(model,new T.TubeGeometry(new T.CatmullRomCurve3(edge,true),18,.012,5,true),id===8?chrome:paint)
+ for(let j=0;j<3;j++)box(model,0x373c45,i*1.026,.32+j*.034,.553+j*.045,.012,.009,.191)}
  box(model,black,i*.94,.195,.05,.058,.046,1.89)
  box(model,black,i*.961,.659,.25,.018,.023,.158)
  box(model,paint,i*.91,.378,2.143,.073,.045,.129)
@@ -127,34 +189,29 @@ box(model,black,0,.18,0,1.92,.13,4.4)
  box(model,black,0,.325,-2.311,1.57,.23,.035)
  box(model,black,0,back-.28,2.17,1.86,.26,.05)
  box(model,black,0,.255,2.15,1.75,.22,.18)
- for(let j=-4;j<=4;j++)box(model,black,j*.155,.17,2.17,.022,.16,.31)
+ for(let j=-4;j<=4;j++)box(model,black,j*.155,.119,2.17,.022,.084,.31)
  for(let side of [-1,1]){
-  let led=box(model,black,side*.61,.536,-2.28,.24,.014,.046);led.rotation.z=-side*.14
   box(model,black,side*.815,.275,-2.245,.18,.124,.09)
   for(let j=0;j<3;j++)box(model,black,side*.72,.78,-1.36+.07*j,.15,.012,.027)
   box(model,black,side*.86,.257,2.154,.09,.034,.141)
  }
- if(wing)box(model,black,0,back+wing,1.91,2.09,.055,.31).rotation.x=-.09
  if([2,3,5,8].includes(id))box(model,lamp,0,back-.216,2.206,1.78,.033,.015)
  for(let s of [-1,1]){
- let pillar=box(model,paint,s*.701,(h+back)/2,.97+roof/2,.115,.085,1.03-roof);pillar.rotation.x=Math.atan((h-back)/(.92-roof))
  box(model,black,s*.932,.162,0,.15,.083,2.12)
- box(model,black,s*.91,.8,-.63,.22,.04,.06)
- box(model,paint,s*1.025,.837,-.635,.17,.082,.17)
- if(window.vrLow)box(model,white,s*.675,.509,-2.282,.386,.044,.055).rotation.z=-s*.14
  box(model,paint,s*.89,.57,2.14,.12,.105,.124)
- if(wing){box(model,black,s*.56,back+wing*.44,1.92,.04,wing+.11,.18);box(model,black,s*1.04,back+wing,1.92,.024,.15,.4)}
  if([4,6,9].includes(id)){
  for(let k of [.53,.76])mesh(model,new T.TorusGeometry(.076,.021,8,32),lamp,s*k,back-.268,2.213)
  }else{
  if(window.vrLow)box(model,lamp,s*.66,back-.23,2.214,.46,.048,.02).rotation.z=s*.14}
- let pipe=mesh(model,new T.CylinderGeometry(.09,.087,.18,24),chrome,s*.63,.27,2.2);pipe.rotation.x=PI/2
- mesh(model,new T.CircleGeometry(.072,24),black,s*.63,.27,2.294)
  for(let z of [-1.42,1.37]){
- let wh=new T.Group();wh.position.set(s*.92,.365,z);car.add(wh);wheels.push(wh)
+ let hub=new T.Group(),wh=new T.Group();hub.position.set(s*.878,.365,z);car.add(hub);hub.add(wh);hub.scale.z=1/shapes[id][5];wheels.push(hub)
+ // The rotor spins with the rim. The caliper only follows steering.
+ box(hub,0xe03113,s*.176,0,.148,.018,.164,.063)
+ let tyre=new T.LatheGeometry([[-.14,.25],[-.14,.331],[-.134,.353],[-.115,.364],[-.086,.366],[.086,.366],[.115,.364],[.134,.353],[.14,.331],[.14,.25],[-.14,.25]].map(([u,r])=>new T.Vector2(r,u)),window.vrLow?24:44)
+ mesh(wh,tyre,0x16181b).rotation.z=PI/2
  function disc(c,r,w,a){let o=mesh(wh,new T.CylinderGeometry(r,r,w,40),c,s*a,0,0);o.rotation.z=PI/2}
- disc(0x17191c,.366,.28,0);disc(black,.273,.035,.142);disc(chrome,.202,.017,.162);disc(black,.09,.025,.17)
- box(model,0xff4720,s*1.098,.37,z+.139,.02,.187,.063)
+ disc(black,.273,.035,.142);disc(chrome,.202,.017,.162);disc(black,.09,.025,.17)
+
  let spokes=[5,7,9,5,5,6,6,10,8,7][id]
  for(let j=0;j<spokes;j++){let a=j*tau/spokes
  for(let offset of (id%3===0?[-.08,.08]:[0])){
@@ -163,12 +220,15 @@ box(model,black,0,.18,0,1.92,.13,4.4)
  box(wh,chrome,s*.204,.15*cos(q),.15*sin(q),.008,.222,.009).rotation.x=q+.15}
  }
  if(!window.vrLow){
- for(let r of [.269,.339])mesh(wh,new T.TorusGeometry(r,.007,4,36),r<.3?chrome:black,s*.163,0,0).rotation.y=PI/2
+ for(let r of [.258,.275,.325])mesh(wh,new T.TorusGeometry(r,.007,4,36),r<.3?chrome:black,s*(r<.3?.19:.14),0,0).rotation.y=PI/2
  for(let i=0;i<5;i++){let a=i*tau/5;box(wh,chrome,s*.201,.064*cos(a),.064*sin(a),.019,.014,.014)}
  }
  disc(chrome,.051,.03,.203);batch(wh)
  }}
  batch(model)
+ const stop=lamp.clone()
+ model.children.forEach(o=>{if(o.material===lamp)o.material=stop})
+ car.userData.stop=stop
  car.userData.body=model;car.userData.wheels=wheels
  car.traverse(o=>{if(o.isMesh&&o.material!==shade){o.castShadow=true;o.receiveShadow=true}})
  return car
@@ -340,13 +400,30 @@ function render(d,x,v,steer,id,others,spin=null){
  a=new T.Group()
  for(let child of template.children)a.add(child.clone())
  a.userData.wheels=a.children.slice(-4)
+ a.scale.copy(template.scale)
+ a.userData.body=a.children[0]
+ a.userData.body.children.forEach(o=>{if(o.material===template.userData.stop)o.material=lamp})
  }
  scene.add(a);cars[k]=a}
- a.visible=true;place(a,z,u*7.75);a.userData.wheels.forEach(o=>o.rotation.x=-z/.366)
+ a.visible=true;place(a,z,u*7.75);a.userData.wheels.forEach(o=>{o.children[0].rotation.x=-z/.366;o.rotation.y=0})
+ if(key!==0){
+ const delta=z-a.userData.prevD,dx=u-a.userData.prevX
+ const turn=delta>.02&&delta<15?T.MathUtils.clamp(dx*7.75/delta,-.18,.18):0
+ const smooth=T.MathUtils.damp(a.userData.turn||0,turn,9,min(.1,(performance.now()-lastT)/1000))
+ a.userData.prevD=z;a.userData.prevX=u;a.userData.turn=smooth
+ a.rotateY(-smooth*.47)
+ a.userData.body.rotation.set(0,0,window.vrMotion?smooth*.09:0)
+ a.userData.body.position.y=0
+ for(let o of a.userData.wheels){
+ if(o.position.z<0)o.rotation.y=-smooth
+ // Hide sub-pixel wheel details at racing distance, leaving tire silhouettes.
+ for(let m of o.children[0].children)m.visible=z-d<38||m.material===mats[0x16181b]||m.material===black
+ }
+ }
  return a}
   lights.color.set(window.gridReady?0x25090b:0xff1623);let mine=show(0,id,d,x)
  for(let p of others)show(p.i+1,p.car||0,p.d,p.x)
- const now=performance.now(),dt=min(.08,(now-lastT)/1000),rate=1-Math.exp(-dt*8),speed=v/85
+ const now=performance.now(),dt=min(.12,max(0,(now-lastT)/1000)),rate=1-Math.exp(-dt*8),speed=v/85
  const reset=spin!==null||d===0||d<oldD||now-lastT>500
  if(reset){sway=pitch=0;lastV=v;lateral=x}
  const motion=window.vrMotion!==false,view=window.viewMode||0
@@ -356,11 +433,12 @@ function render(d,x,v,steer,id,others,spin=null){
  pitch=max(-1,min(.7,pitch));lateral+=(x-lateral)*rate
  lastV=v;lastT=now;oldD=d
  const brake=!!window.vrBrake&&spin===null,rumble=motion?speed*(abs(x)>.92?.048:.007)*sin(d*1.27):0
- mine.rotateY(-sway*.052)
- mine.userData.body.rotation.z=(sway*.021+curve*speed*speed*.012)*(motion?1:0)
+ mine.userData.stop.color.set(brake?0xff4632:0xd50818)
+ mine.rotateY(-sway*(.091-.041*speed))
+ mine.userData.body.rotation.z=(sway*.018+T.MathUtils.clamp(curve*speed*speed*.012,-.016,.016))*(motion?1:0)
  mine.userData.body.rotation.x=motion?pitch*.028:0
  mine.userData.body.position.y=rumble*.35
- for(let wheel of mine.userData.wheels)if(wheel.position.z<0)wheel.rotation.order='YXZ',wheel.rotation.y=-sway*.24
+ for(let wheel of mine.userData.wheels)if(wheel.position.z<0)wheel.rotation.order='YXZ',wheel.rotation.y=-(sway*(.30-.198*speed)+T.MathUtils.clamp(curve*.033,-.09,.09)*min(1,speed*4))
  sun.target.position.copy(pos(d+9,0));sun.position.copy(sun.target.position).add(vec(24,32,-69))
  brakeLight.position.copy(pos(d-2.55,x*7.75,.56));brakeLight.intensity=brake?5.5:.28
  if(spin!==null){

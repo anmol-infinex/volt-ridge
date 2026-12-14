@@ -27,8 +27,8 @@ $('#prev').onclick=()=>{choice=(choice+9)%10;update()}
 $('#confirm').onclick=()=>{localStorage.vrCar=selected=choice;document.body.className='';badge()}
 $('#close').onclick=()=>document.body.className=''
 update()
-function preview(){if(!document.body.classList.contains('garage')||!window.vr)return
-vr.render(472,0,0,0,choice,[],spin);if(!turning&&window.vrMotion)spin+=.0025;requestAnimationFrame(preview)}
+let lastSpin=performance.now();function preview(){if(!document.body.classList.contains('garage')||!window.vr)return
+vr.render(472,0,0,0,choice,[],spin);const nowSpin=performance.now();if(!turning&&window.vrMotion)spin+=Math.min(150,nowSpin-lastSpin)*.00022;lastSpin=nowSpin;requestAnimationFrame(preview)}
 preview()}
 let view=document.querySelector('#world')
 view.onpointerdown=e=>{turning=true;view.setPointerCapture(e.pointerId)}
