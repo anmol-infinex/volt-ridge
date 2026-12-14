@@ -1,0 +1,78 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Volt Ridge – Free Online Multiplayer Car Racing Game</title>
+<meta name=description content="Race with up to 10 players online in Volt Ridge. Create a room, share a code and take on the 3.6 km Grand Prix circuit, or beat your solo time. Play free in your browser.">
+<link rel=canonical href="https://volt-ridge.anmol-infinex.workers.dev/">
+<meta property="og:image" content="https://volt-ridge.anmol-infinex.workers.dev/gp.webp">
+<meta property="og:title" content="Volt Ridge – Free Online Multiplayer Car Racing">
+<meta property="og:description" content="Take on the 3.6 km Kaze GP circuit. Create a private room for up to 10 drivers or practice solo.">
+<meta property="og:url" content="https://volt-ridge.anmol-infinex.workers.dev/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Volt Ridge","url":"https://volt-ridge.anmol-infinex.workers.dev/","image":"https://volt-ridge.anmol-infinex.workers.dev/gp.webp","genre":"Arcade racing","gamePlatform":"Web browser","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":10},"isAccessibleForFree":true}</script>
+<style>
+@font-face{font-family:speed;src:url(/title.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#061722 url(/gp.webp) center/cover no-repeat;color:white;height:100dvh;font:15px Arial;overflow:hidden;--y:#ffdc30}
+body:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#00111cd9,transparent 58%),linear-gradient(#00101d66,transparent 25% 70%,#010e18da)}
+header,footer{position:absolute;display:flex;align-items:center;left:5%;right:5%;gap:12px;top:5%}footer{top:auto;bottom:5%;font:bold 12px Arial;letter-spacing:2px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle}
+#logo{width:58px;height:35px;fill:var(--y);stroke:none}
+strong{font:24px speed;margin-right:auto}button,input{background:#07151fd4;border:1px solid #ffffff50;color:white;border-radius:6px;padding:12px;cursor:pointer;font:bold 13px Arial;letter-spacing:1px;touch-action:none}
+button:hover,button:focus-visible{border-color:var(--y);color:var(--y);background:#142734}button:active{transform:scale(.97)}
+main{position:absolute;left:7%;top:50%;transform:translateY(-48%);width:min(386px,87vw);max-height:77dvh;overflow:auto;scrollbar-width:none}
+h1{font:clamp(86px,15.5vh,172px)/.8 speed;letter-spacing:-.04em;margin:0 0 24px;transform:skew(-4deg);padding-left:.05em}
+em{font-style:normal;color:var(--y)}p{color:#e3edf3;line-height:1.5;margin:13px 0 23px}
+main button,input{width:100%;margin:5px 0;display:flex;align-items:center;gap:16px;font:22px speed;padding:14px 21px;text-transform:uppercase}
+main button:after{content:'›';font:26px/1 Arial;margin-left:auto}
+.primary,.primary:hover{background:var(--y);color:#101720;border-color:var(--y)}.primary:hover{background:#fff187}
+#track{margin-left:auto;display:flex;gap:18px;align-items:center;text-align:right}#track strong{display:block;letter-spacing:0;margin-bottom:5px}
+#track svg{width:92px;height:55px;color:var(--y);stroke-width:3}
+small,label{font:bold 11px Arial;letter-spacing:2px;color:#c4d1db;text-transform:uppercase}
+.panel{background:#07141ff5;padding:26px;border-radius:12px;border:1px solid #ffffff33}
+h2{font:42px/1 speed;margin:8px 0 20px;text-transform:uppercase}
+input{font:18px Arial;text-transform:none;cursor:text;margin-bottom:18px}#error{color:#ff997f;letter-spacing:0}
+li{padding:5px;border-bottom:1px solid #ffffff1a}li span{float:right}ol{padding-left:24px}
+canvas,#touch,#quit,.racing main,.racing header,.racing footer{display:none}
+.racing canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.racing #quit{display:block;position:absolute;top:15px;right:15px}
+@media(pointer:coarse),(max-width:760px){.racing #touch{display:flex;position:absolute;bottom:5%;left:3%;right:3%;gap:6px}#touch button{padding:20px 5vw;user-select:none}#touch button:nth-child(3){margin-left:auto}}
+@media(max-width:700px){body{background-position:64% center}header,footer{gap:6px;top:3%}footer{top:auto;bottom:3%}header button{padding:9px;font-size:10px}#logo{width:39px}strong{font-size:18px}h1{font-size:11vh}#track svg{display:none}main{top:51%}body:before{background:linear-gradient(90deg,#00111caa,transparent),linear-gradient(transparent 30%,#031320e6 90%)}}
+@media(max-height:650px){h1{font-size:64px}h1 br{display:none}main button{padding:7px 14px}footer{display:none}header{top:2%}main{top:55%}}
+
+h1{font-size:clamp(70px,13vh,156px)}
+#pick{background:#111f2ebe;font-size:20px}#pick i{width:30px;height:14px;transform:skew(-20deg)}
+#pick small{margin-left:auto;color:var(--y)}#pick:after{display:none}
+aside,.garage main,.garage header,.garage footer{display:none}
+.garage aside{display:block;position:absolute;inset:0;pointer-events:none;text-align:center;background:linear-gradient(#031020bb,transparent 35% 65%,#03101bef)}
+.garage button{pointer-events:auto}
+.garage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#hud{pointer-events:none}
+#close{position:absolute;right:3%;top:4%}#info{position:absolute;top:6%;width:100%;text-shadow:0 2px 9px #000}
+#info small{color:white}#brand{font:clamp(40px,7vh,80px)/1 speed;border-bottom:4px solid;display:table;margin:10px auto}
+#choose{position:absolute;bottom:3%;width:100%}#choose button{font:24px speed;margin:4px;padding:12px 20px;text-transform:uppercase}#choose p{font-size:12px;margin:10px}
+#confirm{min-width:260px}
+@media(max-width:720px){#info{top:11%}#info small{font-size:10px;letter-spacing:.6px}#choose button{font-size:18px;padding:11px 14px}#confirm{min-width:190px}main button{padding:11px 16px}h1{font-size:11vh}}
+@media(max-height:690px){h1{font-size:62px;margin-bottom:10px}main p{margin:7px 0}main button{padding:6px 12px}#choose p{display:none}#brand{font-size:30px}#info{top:2%}}
+#touch{touch-action:none;user-select:none;-webkit-user-select:none}
+@media(max-width:460px){#touch button{padding:16px 4vw}#choose button{margin:2px}#confirm{min-width:165px}#close{top:1%;right:1%}}
+#cam{display:none}.racing #cam{display:block;position:absolute;right:96px;top:15px;color:var(--y)}
+#display:disabled{opacity:.45;cursor:default}
+@media(max-width:720px){.racing #cam{right:12px;top:70px;font-size:10px}header strong{font-size:15px}header{gap:4px}header button{padding:8px}}
+@media(max-width:380px){header strong{font-size:0}#display{margin-left:auto}}
+@media(max-height:520px){.racing #cam{top:10px;font-size:10px}}
+</style>
+<svg style="display:none"><defs>
+<path id="people" d="M2 21v-3q0-5 6-5t6 5v3M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M15 3q7 4 0 8m2 3q5 0 5 7"/>
+<path id="join" d="M3 12h13m-6-6 6 6-6 6M14 3h7v18h-7"/>
+<path id="clock" d="M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 1h6m-3 4V1m0 13 4-5"/>
+</defs></svg>
+<header><svg id=logo viewBox="0 0 64 36"><path d="M0 2h12l4 18L29 2h12L18 34H8zM45 2h13q10 0 3 10l-9 10 2 12H43l-2-14 9-10h-1L32 34H21z"/></svg><strong>VOLT RIDGE</strong>
+<button id=display aria-label="Graphics"><svg viewBox="0 0 24 24"><path d="M2 6h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button><button id=help>CONTROLS</button><button id=sound aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2Z"/><path id=waves d="M16 9l6 6m0-6-6 6"/></svg></button><button id=full aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></header>
+<main><h1>VOLT<br><em>RIDGE</em></h1><p>Free 3D racing for up to 10 players</p>
+<button id=pick onclick="garage()"></button><button class=primary onclick="window.form(false)"><svg viewBox="0 0 24 24"><use href="#people"/></svg>Create room</button>
+<button onclick="window.form(true)"><svg viewBox="0 0 24 24"><use href="#join"/></svg>Join room</button>
+<button onclick="solo()"><svg viewBox="0 0 24 24"><use href="#clock"/></svg>Time trial</button></main>
+<footer><small>GRAND PRIX · 01</small><div id=track><div><strong>KAZE GP</strong><small>3.6 KM · CIRCUIT</small></div><svg viewBox="0 0 100 60"><path d="M3 54l22-20q4-4 8 1l6 6q5 4 8-2l6-11q2-6-6-6l-8 1q-8-1-2-7L52 5q4-3 8 0l16 17q3 4 7 0L96 9"/></svg></div></footer>
+<canvas id=world></canvas><canvas id=hud></canvas><aside>
+<button id=close>✕ &nbsp; BACK</button><div id=info><small id=counter></small><h2 id=brand></h2><small id=stats></small></div>
+<div id=choose><button id=prev aria-label="Previous car">‹</button><button class=primary id=confirm></button><button id=next aria-label="Next car">›</button><p>Original designs inspired by each marque · In-game ratings</p></div></aside><button id=cam aria-label="Switch camera"></button><button id=quit>EXIT</button><div id=touch><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button data-k=ArrowDown>STOP</button><button class=primary data-k=ArrowUp>GO</button></div>
+<script src=/garage.js?v=11></script><script src=/race.js?v=11></script><script src=/engine.js?v=11></script></html>

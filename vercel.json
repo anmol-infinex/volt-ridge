@@ -1,0 +1,22 @@
+{
+  "rewrites": [
+    {
+      "source": "/sync",
+      "destination": "https://volt-ridge.anmol-infinex.workers.dev/sync"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ],
+  "framework": null,
+  "buildCommand": "node stage.js",
+  "outputDirectory": "vercel"
+}
