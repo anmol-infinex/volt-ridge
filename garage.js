@@ -63,7 +63,7 @@ txt(clock(now-start),31,86,25,'white','left')
 if(W>670){rect(bg,C-148,18,296,63);txt('KAZE GP    /    LAP 1 • 1',C,58,28);rect(yellow,C-148,77,296*d/3600,4)}
 let a=W>850?W-142:C,b=W>850?815:690
 rect(bg,a-118,b-61,236,116);txt(Math.round(v*3.6),a-18,b+9,70);txt('KM/H',a+68,b+7,23,yellow)
-let gear=Math.min(7,1+Math.floor(v/12.2)),rpm=v<1?1:Math.min(20,Math.floor(7+(v-(gear-1)*12.2)*1.07))
+const dash=window.raceAudio?.dash,gear=dash?.gear||1,rpm=dash?Math.min(20,Math.round(20*dash.rpm/dash.limit)):1
 for(let i=0;i<20;i++)rect(i>=rpm?'#ffffff3d':i>16?'#ff482a':yellow,a-99+10*i,b+19,8,7)
 txt('G'+gear,a+68,b-23,24,yellow)
 if(W>850){

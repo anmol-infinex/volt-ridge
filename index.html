@@ -59,6 +59,9 @@ aside,.garage main,.garage header,.garage footer{display:none}
 @media(max-width:720px){.racing #cam{right:12px;top:70px;font-size:10px}header strong{font-size:15px}header{gap:4px}header button{padding:8px}}
 @media(max-width:380px){header strong{font-size:0}#display{margin-left:auto}}
 @media(max-height:520px){.racing #cam{top:10px;font-size:10px}}
+#raceSound{display:none}.racing #raceSound{display:block;position:absolute;right:15px;top:68px;padding:9px}
+@media(max-width:720px){.racing #raceSound{top:120px;right:12px}}
+@media(max-height:520px){.racing #cam{right:96px}.racing #raceSound{top:62px;right:15px}}
 </style>
 <svg style="display:none"><defs>
 <path id="people" d="M2 21v-3q0-5 6-5t6 5v3M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M15 3q7 4 0 8m2 3q5 0 5 7"/>
@@ -66,7 +69,7 @@ aside,.garage main,.garage header,.garage footer{display:none}
 <path id="clock" d="M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 1h6m-3 4V1m0 13 4-5"/>
 </defs></svg>
 <header><svg id=logo viewBox="0 0 64 36"><path d="M0 2h12l4 18L29 2h12L18 34H8zM45 2h13q10 0 3 10l-9 10 2 12H43l-2-14 9-10h-1L32 34H21z"/></svg><strong>VOLT RIDGE</strong>
-<button id=display aria-label="Graphics"><svg viewBox="0 0 24 24"><path d="M2 6h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button><button id=help>CONTROLS</button><button id=sound aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2Z"/><path id=waves d="M16 9l6 6m0-6-6 6"/></svg></button><button id=full aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></header>
+<button id=display aria-label="Graphics"><svg viewBox="0 0 24 24"><path d="M2 6h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button><button id=help>CONTROLS</button><button data-audio id=sound aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2Z"/><path class=waves d="M16 9l6 6m0-6-6 6"/></svg></button><button id=full aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button></header>
 <main><h1>VOLT<br><em>RIDGE</em></h1><p>Free 3D racing for up to 10 players</p>
 <button id=pick onclick="garage()"></button><button class=primary onclick="window.form(false)"><svg viewBox="0 0 24 24"><use href="#people"/></svg>Create room</button>
 <button onclick="window.form(true)"><svg viewBox="0 0 24 24"><use href="#join"/></svg>Join room</button>
@@ -74,5 +77,5 @@ aside,.garage main,.garage header,.garage footer{display:none}
 <footer><small>GRAND PRIX · 01</small><div id=track><div><strong>KAZE GP</strong><small>3.6 KM · CIRCUIT</small></div><svg viewBox="0 0 100 60"><path d="M3 54l22-20q4-4 8 1l6 6q5 4 8-2l6-11q2-6-6-6l-8 1q-8-1-2-7L52 5q4-3 8 0l16 17q3 4 7 0L96 9"/></svg></div></footer>
 <canvas id=world></canvas><canvas id=hud></canvas><aside>
 <button id=close>✕ &nbsp; BACK</button><div id=info><small id=counter></small><h2 id=brand></h2><small id=stats></small></div>
-<div id=choose><button id=prev aria-label="Previous car">‹</button><button class=primary id=confirm></button><button id=next aria-label="Next car">›</button><p>Original designs inspired by each marque · In-game ratings</p></div></aside><button id=cam aria-label="Switch camera"></button><button id=quit>EXIT</button><div id=touch><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button data-k=ArrowDown>STOP</button><button class=primary data-k=ArrowUp>GO</button></div>
-<script src=/garage.js?v=15></script><script src=/race.js?v=15></script><script src=/engine.js?v=13></script></html>
+<div id=choose><button id=prev aria-label="Previous car">‹</button><button class=primary id=confirm></button><button id=next aria-label="Next car">›</button><p>Original designs inspired by each marque · In-game ratings</p></div></aside><button id=cam aria-label="Switch camera"></button><button data-audio id=raceSound aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M2 9h5l6-5v16l-6-5H2Z"/><path class=waves d="M16 9l6 6m0-6-6 6"/></svg></button><button id=quit>EXIT</button><div id=touch><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button data-k=ArrowDown>STOP</button><button class=primary data-k=ArrowUp>GO</button></div>
+<script src=/garage.js?v=16></script><script src=/audio.js?v=16></script><script src=/race.js?v=16></script><script src=/engine.js?v=13></script></html>

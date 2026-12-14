@@ -1,24 +1,21 @@
 const $=s=>document.querySelector(s),m=$('main'),menu=m.innerHTML,cv=$('#hud'),g=cv.getContext('2d'),keys={},key=crypto.randomUUID().replaceAll('-','')
-let room=null,online=false,run=false,offset=0,d=0,x=0,v=0,start=0,last=0,finish=0,engine,gain,active=false,timer,session=0,stamp=0,halfRTT=0
+let room=null,online=false,run=false,offset=0,d=0,x=0,v=0,start=0,last=0,finish=0,timer,session=0,stamp=0,halfRTT=0
 const clock=t=>(Math.max(0,t)/1000).toFixed(2)+' s',back='<button onclick="home()">Back to menu</button>'
 function panel(html){m.className='panel';m.innerHTML=html+'<div id=error role=alert></div>';m.scrollTop=0}
 function home(){$('#display').disabled=false;
 if(online&&room&&!finish)api('leave').catch(()=>{})
 session++;failures=0;onblur();clearTimeout(timer);room=null;run=online=false;document.body.className='';m.className='';m.innerHTML=menu;badge()
-if(gain)gain.gain.value=0
+window.raceAudio?.stop()
 history.replaceState(null,'','/')
 }
 $('#quit').onclick=home
 $('#full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('#full').hidden=true}}
 if(!document.fullscreenEnabled)$('#full').style.display='none'
-$('#sound').onclick=()=>{
-if(!engine){let ac=new AudioContext();engine=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;engine.type='sawtooth';engine.connect(gain).connect(ac.destination);engine.start()}
-active=!active;$('#waves').setAttribute('d',active?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')}
-$('#help').onclick=()=>{if(online){alert('Use WASD or arrow keys to drive. Hold GO on mobile.');return}session++;panel('<h2>Controls</h2><p>W / ↑ &nbsp; Accelerate<br>S / ↓ &nbsp; Brake<br>A D / ← → &nbsp; Steer<br>C &nbsp; Switch camera<br>Esc &nbsp; Leave race</p><p>On touchscreens hold GO while steering. Stay on the asphalt and steer into bends to keep your speed. Ghost cars can pass through each other. Fastest across 3.6 km wins.</p>'+back)}
+$('#help').onclick=()=>{if(online){alert('Use WASD or arrow keys to drive. Hold GO on mobile.');return}session++;panel('<h2>Controls</h2><p>W / ↑ &nbsp; Accelerate<br>S / ↓ &nbsp; Brake<br>A D / ← → &nbsp; Steer<br>C &nbsp; Switch camera<br>M &nbsp; Toggle sound<br>Esc &nbsp; Leave race</p><p>On touchscreens hold GO while steering. Stay on the asphalt and steer into bends to keep your speed. Ghost cars can pass through each other. Fastest across 3.6 km wins.</p>'+back)}
 function form(join,code=''){
 panel('<h2>'+(join?'Join':'Create')+' room</h2><form><label>Driver name<input id=driver maxlength=14 pattern="[a-zA-Z0-9 _\\-]+" required placeholder="Your nickname"></label>'+(join?'<label>Room code<input id=code required maxlength=6 placeholder="6 characters"></label>':'')+'<button class=primary>'+(join?'Join race':'Open lobby')+'</button></form>'+back)
 $('#driver').value=preferences.driver||'';if(join)$('#code').value=code
-$('form').onsubmit=async e=>{e.preventDefault();let name=$('#driver').value.trim();if(!name){$('#error').textContent='Enter a driver name';return}let s=++session;preferences.driver=name;$('.primary').disabled=true
+$('form').onsubmit=async e=>{e.preventDefault();let name=$('#driver').value.trim();if(!name){$('#error').textContent='Enter a driver name';return}let s=++session;window.raceAudio?.unlock();preferences.driver=name;$('.primary').disabled=true
 try{let a=await api(join?'join':'create',{name:preferences.driver,code:$('#code')?.value.toUpperCase()});if(session!==s)return;online=true;room=a;lobby();sync()}catch(e){if(session===s&&$('#error')){$('#error').textContent=e.message;$('.primary').disabled=false}}}}
 async function api(action,extra={}){
 const requestSession=session
@@ -100,15 +97,15 @@ if(finish&&a.players[a.me]?.finish){results();if(a.players.every(p=>p.finish||in
 }catch(e){if(session!==s)return;if(++failures>=4){home();panel('<h2>Disconnected</h2><p>Could not reach the room. Please reconnect.</p>'+back);return}}
 timer=setTimeout(sync,run&&!finish?Math.max(16,120-(performance.now()-sentAt)):850)}
 function solo(){offset=0;begin(Date.now()+3000)}
-function begin(t){tracks.clear();stamp=performance.now();onblur();start=t;d=v=finish=0;x=online?grid(room.me,room.players.length):0;run=true;document.body.className='racing';last=performance.now();requestAnimationFrame(frame)}
+function begin(t){window.raceAudio?.reset();tracks.clear();stamp=performance.now();onblur();start=t;d=v=finish=0;x=online?grid(room.me,room.players.length):0;run=true;document.body.className='racing';last=performance.now();requestAnimationFrame(frame)}
 window.addEventListener('pagehide',()=>{if(online&&room&&!finish)navigator.sendBeacon('/sync',new Blob([JSON.stringify({action:'leave',code:room.code,key})],{type:'application/json'}))})
 function results(){
-document.body.className='';if(gain)gain.gain.value=0
+document.body.className='';window.raceAudio?.stop()
 if(!online){run=false;preferences['gp'+selected]=Math.min(+preferences['gp'+selected]||Infinity,finish-start)
 panel('<small>Time trial · Kaze GP</small><h2>'+clock(finish-start)+'</h2><p>Personal best &nbsp; '+clock(+preferences['gp'+selected])+'</p><button class=primary onclick="solo()">Race again</button>'+back);return}
 let places=room.players.slice().sort((a,b)=>(a.finish||Infinity)-(b.finish||Infinity)||b.d-a.d)
 panel('<h2>Finish order</h2><ol>'+places.map(p=>'<li><span>'+(p.finish?clock(p.finish-start):inactive(p)?'DNF':Math.floor(p.d)+' m')+'</span>'+p.name+'</li>').join('')+'</ol>'+back)}
-onkeydown=e=>{if(!run)return;if(e.code==='KeyC'&&!e.repeat)return changeView();if(e.key==='Escape')return home();if(e.code.startsWith('Arrow'))e.preventDefault();keys[e.code]=1}
+onkeydown=e=>{if(!run)return;if(e.code==='KeyM'&&!e.repeat)return window.raceAudio?.toggle();if(e.code==='KeyC'&&!e.repeat)return changeView();if(e.key==='Escape')return home();if(e.code.startsWith('Arrow'))e.preventDefault();keys[e.code]=1}
 onkeyup=e=>keys[e.code]=0
 onblur=()=>Object.keys(keys).forEach(k=>keys[k]=0)
 for(let b of document.querySelectorAll('[data-k]')){
@@ -124,8 +121,8 @@ let off=Math.abs(x)>.92
 v=Math.max(0,Math.min(fleet[selected][2],v+dt*((keys.KeyW||keys.ArrowUp?fleet[selected][3]:0)-5-v*.14-(keys.KeyS||keys.ArrowDown?45:0)-(off&&v>23?56:0))))
 x=Math.max(-1.32,Math.min(1.32,x+dt*(steer*fleet[selected][4]*Math.min(v/10,1)-bend(d)*v*v/5400)))
 d=Math.min(3600,d+dt*v)
-if(d===3600){remaining=0;finish=now;if(gain)gain.gain.value=0;if(!online){results();return}}}
-if(gain){gain.gain.value=active&&!finish?.03:0;engine.frequency.value=42+v*1.8}
+if(d===3600){remaining=0;finish=now;window.raceAudio?.stop();if(!online){results();return}}}
+if(!finish)window.raceAudio?.drive(now,steer)
 if(window.vr)race3d(now,steer);else draw(now,steer)
 if(!finish)requestAnimationFrame(frame)}
 const sin=Math.sin,abs=Math.abs

@@ -7,7 +7,7 @@ let worker=(await import('./dist/server/index.js')).default
 let time=Date.now(),code,origin='https://volt-ridge.anmol-infinex.workers.dev'
 Date.now=()=>time
 const call=async(i,action,extra={})=>(await worker.fetch(new Request(origin+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,code,key:i.toString(16).padStart(32,'0'),name:'QA'+i,car:i,d:0,x:0,v:0,...extra})}),{DB})).json()
-for(let file of ['index.html','engine.js','race.js','garage.js','gp.webp','sky.webp','trees.webp','title.woff2','robots.txt','sitemap.xml','404']){
+for(let file of ['index.html','engine.js','race.js','audio.js','garage.js','gp.webp','sky.webp','trees.webp','title.woff2','robots.txt','sitemap.xml','404']){
  let r=await worker.fetch(new Request(origin+'/'+(file==='index.html'?'':file)),{DB})
  assert.equal(r.status,file==='404'?404:200)
  let b=Buffer.from(await r.arrayBuffer())
