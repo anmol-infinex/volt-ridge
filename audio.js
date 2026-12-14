@@ -1,67 +1,68 @@
-// Original four-stroke synthesis. This self-contained function also runs
-// inside the audio worklet, independently of the graphics frame rate.
+// Original V10 synthesis. Two banks of five cylinders fire over two turns.
+// Measured relative peaks in the Ferrari 2000 and FW25 clips guided the
+// harmonic levels. These tables contain only generated sine waves.
 function makeMotor(rate){
  const tau=2*Math.PI,dt=1/rate
- const pipe=new Float32Array(Math.ceil(rate*.02))
- let cursor=0,phase=0,whistle=0,cycle=0,rpm=950,load=0,amp=0,boost=0
- let exhaust=0,body=0,dc=0,air=0,gravel=0,tyre=0,slow=0,burst=0,lastEvent=0
- let strength=1,seed=717
- const pulse=[1,.82,1.08,.72,.96,1.13,.76,.93,1.07,.88,.95,.81,1,.77,1.06,.91]
+ const size=4096,mask=size-1
+ const race=new Float32Array(size),idle=new Float32Array(size)
+ // Partial indices count half crank orders. 5 = one bank, 10 = both.
+ const weights=[0,.068,.091,.061,.12,1,.15,.058,.081,.052,.324,.047,.062,.048,.043,.152,.034,.018,.061,.024,.079,.022,.021,.013,.013,.048,.012,.012,.015,.008,.031]
+ for(let i=0;i<size;i++){
+  const a=tau*i/size
+  for(let k=1;k<weights.length;k++){
+   const wave=Math.sin(k*a+1.6*Math.sin(k*4.1))
+   race[i]+=wave*weights[k]
+   idle[i]+=wave*(k===2?.31:k===4?.40:k===8?.24:k===10?.35:weights[k]*.36)
+  }
+ }
+ let phase=0,rpm=3600,load=0,amp=0,seed=717,lastEvent=0,burst=0
+ let air=0,gravel=0,tyre=0,slow=0,wobble=0,reflection=0,gearPhase=0
+ const echo=new Float32Array(Math.ceil(rate*.022))
+ let cursor=0
  const approach=seconds=>1-Math.exp(-dt/seconds)
- const rev=approach(.038),attack=approach(.024),release=approach(.065),fade=approach(.012)
- const spool=approach(.22),pop=1-approach(.034),bass=approach(.0011),highpass=approach(.006)
- const gust=approach(.00037),rubber=approach(.00012),road=approach(.0024)
+ const rev=approach(.025),attack=approach(.012),release=approach(.024),fade=approach(.012)
+ const pop=1-approach(.026),gust=approach(.00037),rubber=approach(.00012),road=approach(.0024)
+ const flutter=approach(.006)
  return function render(out,p){
   if(!p||(!p.on&&amp<.00001)){out.fill(0);return}
   if(p.event!==lastEvent){lastEvent=p.event;burst=p.pop}
-  const delay=Math.round(rate*p.pipe),n=p.cyl
-  const cutoff=1-Math.exp(-tau*(670+2100*p.load+1100*p.rpm/p.limit)*dt)
   for(let i=0;i<out.length;i++){
    seed=(Math.imul(seed,1664525)+1013904223)>>>0
    const noise=seed/2147483648-1
+   wobble+=(noise-wobble)*flutter
    rpm+=(p.rpm-rpm)*rev
    load+=(p.load-load)*(p.load>load?attack:release)
    amp+=(p.on-amp)*fade
-   const speed=rpm/p.limit
-   boost+=(load*speed-boost)*spool
-   phase+=rpm*n*dt/120
-   if(phase>=1){
-    phase-=1;cycle=(cycle+1)%n
-    strength=pulse[cycle]+noise*(.045+.09*(1-load))
-   }
-   // Combustion pulse followed by the lower-pressure exhaust stroke.
-   const crank=(cycle+phase)*tau/n
-   const fire=strength*(Math.exp(-phase*15)-.34*Math.exp(-phase*3))
-   const bank=Math.sin(crank*n*.5)*.13+Math.sin(crank*2)*.10+Math.sin(crank)*.045
-   const induction=Math.sin(phase*tau+.32*Math.sin(crank*2))*.18
-   const impulse=(fire*1.65+bank+induction)*(.34+.84*load+.19*speed)
+   const high=Math.max(0,Math.min(1,(rpm-4200)/8000))
+   phase+=size*rpm*dt/120*(1+wobble*(.18-.14*high))
+   if(phase>=size)phase-=size
+   const k=phase|0,j=(k+1)&mask,t=phase-k
+   const scream=race[k]+(race[j]-race[k])*t
+   const rumble=idle[k]+(idle[j]-idle[k])*t
+   const blend=high*(.68+.32*load)
+   const tone=rumble+(scream-rumble)*blend
    burst*=pop
-   const gas=impulse+noise*(burst+.025+load*.095)
-   const echo=pipe[(cursor+pipe.length-delay)%pipe.length]
-   exhaust+=(gas+.43*echo-exhaust)*cutoff
-   pipe[cursor]=exhaust;cursor=(cursor+1)%pipe.length
-   body+=(exhaust-body)*bass
-   dc+=(body-dc)*highpass
    air+=(noise-air)*gust
    gravel+=(noise-gravel)*road
    tyre+=(noise-tyre)*rubber
    slow+=(tyre-slow)*gust
-   whistle+=dt*(440+2450*boost)
-   if(whistle>1)whistle-=1
-   const turbo=p.turbo*boost*(.021*Math.sin(tau*whistle)+.17*(1-load)*(tyre-air))
    const surface=(air-gravel)*p.wind+gravel*p.rough+(tyre-slow)*p.skid
-   const mix=.64*(exhaust-dc)+.64*(body-dc)+turbo+surface
-   out[i]=amp*.68*Math.tanh(mix*1.45)
+   const combustion=tone*(.115+.095*high+.24*load)*(1+wobble*.85)
+   const gas=combustion+tyre*(.06+.115*load+burst)+gravel*burst*2
+   reflection+=.35*(echo[cursor]-reflection)
+   echo[cursor]=gas+.19*reflection
+   cursor=(cursor+1)%echo.length
+   gearPhase+=dt*(260+p.speed*2270)
+   if(gearPhase>=1)gearPhase-=1
+   const gearbox=Math.sin(tau*gearPhase)*p.speed*(.033-.021*load)
+   out[i]=amp*.69*Math.tanh(gas+.22*reflection+gearbox+surface)
   }
  }
 }
 function createRaceAudio(){
- // Cylinders, idle, redline, exhaust reflection time and turbo intensity.
- const cars=[[10,1050,8700,.0042,0],[6,850,7300,.0061,1],[8,810,7100,.0076,.8],
- [6,950,9100,.005,0],[8,1100,9400,.0038,0],[8,930,8400,.0054,1],
- [6,890,7800,.0068,1],[12,830,7400,.0063,.55],[16,780,6800,.0081,1],[8,1020,8800,.0047,1]]
- const ratios=[.235,.364,.494,.622,.748,.874,1]
- let ctx,node,state,cut=0,lastLoad=0,event=0,gear=1,enabled=preferences.vrSound!=='off'
+ const limit=18000,idle=3600
+ const ratios=[.34,.45,.56,.68,.79,.90,1]
+ let ctx,node,state,cut=0,down=false,lastLoad=0,event=0,gear=1,enabled=preferences.vrSound!=='off'
  function send(){
   if(node?.port)node.port.postMessage(state)
  }
@@ -111,23 +112,24 @@ function createRaceAudio(){
  function stop(){if(state){state.on=0;send()}}
  function reset(){gear=1;cut=lastLoad=0;state=null;unlock()}
  function drive(now,steer){
-  const [cyl,idle,limit,pipe,turbo]=cars[selected]
   const throttle=!!(keys.KeyW||keys.ArrowUp),brake=!!(keys.KeyS||keys.ArrowDown)
   const speed=v/fleet[selected][2],rough=Math.abs(x)>.92
   const before=gear
   if(speed>=ratios[gear-1]&&gear<7)gear++
   else if(gear>1&&speed<ratios[gear-2]*.86)gear--
   const shifting=before!==gear
-  if(shifting)cut=now+(gear>before?95:65)
-  const load=throttle&&!brake&&now>=cut?1:0
+  if(shifting){down=gear<before;cut=now+(down?86:54)}
+  const load=now<cut?(down?.94:0):throttle&&!brake?1:0
   const lift=lastLoad&&!load&&speed>.27
-  const pop=shifting?.84:lift?.53:0
+  const pop=shifting?(down?.51:.68):lift?.43:0
   if(pop)event++
   lastLoad=load
-  const launch=now<start&&load?.59+.045*Math.sin(now*.031):load?.31:0
-  const rpm=Math.max(idle+34*Math.sin(now*.015),limit*launch,
-   limit*Math.min(1,speed/ratios[gear-1]))*(now<cut&&gear<before?1.06:1)
-  state={on:enabled&&!document.hidden&&!finish?1:0,cyl,limit,pipe,turbo,rpm,gear,load,pop,event,
+  const revving=now<start&&load
+  const launch=revving?.68+.052*Math.sin(now*.043):load&&gear===1?.43:0
+  const limiter=speed>.997&&load?.012*(1+Math.sin(now*.09)):0
+  const rpm=Math.min(limit,Math.max(idle+85*Math.sin(now*.021)+42*Math.sin(now*.039),
+   limit*launch,limit*speed/ratios[gear-1]*(now<cut&&down?1.08:1)))*(1-limiter)
+  state={on:enabled&&!document.hidden&&!finish?1:0,speed,limit,rpm,gear,load,pop,event,
    wind:.36*speed*speed,rough:rough?speed*3.8:0,
    skid:rough?0:Math.min(.41,speed*(brake?.42:0)+Math.abs(steer)*Math.max(0,speed-.53)*.64)}
   send()
