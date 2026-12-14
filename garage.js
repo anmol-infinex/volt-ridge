@@ -1,3 +1,15 @@
+// Keep the game playable when browser storage is blocked or full.
+const preferences = new Proxy(Object.create(null), {
+  get(cache, key) {
+    if (key in cache) return cache[key]
+    try { return window.localStorage[key] } catch { return undefined }
+  },
+  set(cache, key, value) {
+    cache[key] = String(value)
+    try { window.localStorage[key] = value } catch {}
+    return true
+  }
+})
 window.fleet=[
 ['Lamborghini', '#ffbe00',84,25.5,1.63,1.12,.06,.89,.23],
 ['BMW','#3986ff',79,28,1.78,1.35,.15,.93,.29],
@@ -9,7 +21,7 @@ window.fleet=[
 ['Aston Martin','#008975',82,26.5,1.75,1.24,.29,.91,.19],
 ['Bugatti','#3529e6',85,28,1.48,1.19,.01,.89,.12],
 ['Koenigsegg','#b462ff',84,26,1.68,1.13,-.21,.95,.34]]
-let selected=+localStorage.vrCar||0,choice=0,spin=1,turning=false
+let selected=+preferences.vrCar||0,choice=0,spin=1,turning=false
 if(!fleet[selected])selected=0
 function badge(){document.querySelector('#pick').innerHTML='<i style="background:'+fleet[selected][1]+'"></i>'+fleet[selected][0]+' <small>Garage ›</small>'}
 function garage(){
@@ -24,7 +36,7 @@ if(!window.vr){cv.width=800;cv.height=450;car(400,355,420,s[1])}
 }
 $('#next').onclick=()=>{choice=(choice+1)%10;update()}
 $('#prev').onclick=()=>{choice=(choice+9)%10;update()}
-$('#confirm').onclick=()=>{localStorage.vrCar=selected=choice;document.body.className='';badge()}
+$('#confirm').onclick=()=>{preferences.vrCar=selected=choice;document.body.className='';badge()}
 $('#close').onclick=()=>document.body.className=''
 update()
 let lastSpin=performance.now();function preview(){if(!document.body.classList.contains('garage')||!window.vr)return
@@ -67,12 +79,12 @@ txt(Math.floor(d)+' / 3600 M',124,862,20)}
 if(Math.abs(x)>.92)txt('OFF TRACK',C,185,42,yellow)
 if(now<start+600||finish){rect(bg,C-110,228,220,138);txt(finish?'FINISH':now<start?Math.ceil((start-now)/1000):'GO!',C,335,finish?64:108,yellow)}
 }
-window.vrLow=localStorage.vrDetail==='low'
-window.vrMotion=localStorage.vrMotion!=='off'&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches&&!localStorage.vrMotion)
-window.viewMode=Number(localStorage.camera)||0
+window.vrLow=preferences.vrDetail==='low'
+window.vrMotion=preferences.vrMotion!=='off'&&!(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches&&!preferences.vrMotion)
+window.viewMode=Number(preferences.camera)||0
 const camNames=['CHASE','LOW','HOOD']
 function camLabel(){document.querySelector('#cam').textContent='C  /  '+camNames[window.viewMode]}
-function changeView(){window.viewMode=(window.viewMode+1)%3;localStorage.camera=window.viewMode;camLabel()}
+function changeView(){window.viewMode=(window.viewMode+1)%3;preferences.camera=window.viewMode;camLabel()}
 document.querySelector('#cam').onclick=changeView
 camLabel()
 function fx(W,C,now,steer){

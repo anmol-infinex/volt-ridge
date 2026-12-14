@@ -14,17 +14,20 @@ if(!document.fullscreenEnabled)$('#full').style.display='none'
 $('#sound').onclick=()=>{
 if(!engine){let ac=new AudioContext();engine=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;engine.type='sawtooth';engine.connect(gain).connect(ac.destination);engine.start()}
 active=!active;$('#waves').setAttribute('d',active?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')}
-$('#help').onclick=()=>{if(online){alert('Use WASD or arrow keys to drive. Hold GO on mobile.');return}panel('<h2>Controls</h2><p>W / ↑ &nbsp; Accelerate<br>S / ↓ &nbsp; Brake<br>A D / ← → &nbsp; Steer<br>C &nbsp; Switch camera<br>Esc &nbsp; Leave race</p><p>On touchscreens hold GO while steering. Stay on the asphalt and steer into bends to keep your speed. Ghost cars can pass through each other. Fastest across 3.6 km wins.</p>'+back)}
+$('#help').onclick=()=>{if(online){alert('Use WASD or arrow keys to drive. Hold GO on mobile.');return}session++;panel('<h2>Controls</h2><p>W / ↑ &nbsp; Accelerate<br>S / ↓ &nbsp; Brake<br>A D / ← → &nbsp; Steer<br>C &nbsp; Switch camera<br>Esc &nbsp; Leave race</p><p>On touchscreens hold GO while steering. Stay on the asphalt and steer into bends to keep your speed. Ghost cars can pass through each other. Fastest across 3.6 km wins.</p>'+back)}
 function form(join,code=''){
 panel('<h2>'+(join?'Join':'Create')+' room</h2><form><label>Driver name<input id=driver maxlength=14 pattern="[a-zA-Z0-9 _\\-]+" required placeholder="Your nickname"></label>'+(join?'<label>Room code<input id=code required maxlength=6 placeholder="6 characters"></label>':'')+'<button class=primary>'+(join?'Join race':'Open lobby')+'</button></form>'+back)
-$('#driver').value=localStorage.driver||'';if(join)$('#code').value=code
-$('form').onsubmit=async e=>{e.preventDefault();let name=$('#driver').value.trim();if(!name){$('#error').textContent='Enter a driver name';return}let s=++session;localStorage.driver=name;$('.primary').disabled=true
-try{let a=await api(join?'join':'create',{name:localStorage.driver,code:$('#code')?.value.toUpperCase()});if(session!==s)return;online=true;room=a;lobby();sync()}catch(e){if(session===s&&$('#error')){$('#error').textContent=e.message;$('.primary').disabled=false}}}}
+$('#driver').value=preferences.driver||'';if(join)$('#code').value=code
+$('form').onsubmit=async e=>{e.preventDefault();let name=$('#driver').value.trim();if(!name){$('#error').textContent='Enter a driver name';return}let s=++session;preferences.driver=name;$('.primary').disabled=true
+try{let a=await api(join?'join':'create',{name:preferences.driver,code:$('#code')?.value.toUpperCase()});if(session!==s)return;online=true;room=a;lobby();sync()}catch(e){if(session===s&&$('#error')){$('#error').textContent=e.message;$('.primary').disabled=false}}}}
 async function api(action,extra={}){
+const requestSession=session
 let sent=Date.now(),res=await fetch('/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,key,car:selected,code:room?.code,...extra}),signal:AbortSignal.timeout(6000)})
-let a=await res.json()
+let a
+try { a=await res.json() } catch { throw Error('Room service unavailable. Please try again.') }
+if(!a||(!res.ok&&!a.error))throw Error('Room service unavailable. Please try again.')
 if(a.error)throw Error(a.error)
-if(!run&&action!=='leave')offset=a.now-(sent+Date.now())/2
+if(requestSession===session&&!run&&action!=='leave')offset=a.now-(sent+Date.now())/2
 return a}
 function lobby(){$('#display').disabled=true;
 panel('<small>Room code</small><h2>'+room.code+'</h2><button id=invite>Copy invite link</button><p id=count></p><ol></ol><div id=host></div>'+back)
@@ -54,8 +57,8 @@ function begin(t){onblur();start=t;d=v=finish=0;x=online?grid(room.me,room.playe
 window.addEventListener('pagehide',()=>{if(online&&room&&!finish)navigator.sendBeacon('/sync',new Blob([JSON.stringify({action:'leave',code:room.code,key})],{type:'application/json'}))})
 function results(){
 document.body.className='';if(gain)gain.gain.value=0
-if(!online){run=false;localStorage['gp'+selected]=Math.min(+localStorage['gp'+selected]||Infinity,finish-start)
-panel('<small>Time trial · Kaze GP</small><h2>'+clock(finish-start)+'</h2><p>Personal best &nbsp; '+clock(+localStorage['gp'+selected])+'</p><button class=primary onclick="solo()">Race again</button>'+back);return}
+if(!online){run=false;preferences['gp'+selected]=Math.min(+preferences['gp'+selected]||Infinity,finish-start)
+panel('<small>Time trial · Kaze GP</small><h2>'+clock(finish-start)+'</h2><p>Personal best &nbsp; '+clock(+preferences['gp'+selected])+'</p><button class=primary onclick="solo()">Race again</button>'+back);return}
 let places=room.players.slice().sort((a,b)=>(a.finish||Infinity)-(b.finish||Infinity)||b.d-a.d)
 panel('<h2>Finish order</h2><ol>'+places.map(p=>'<li><span>'+(p.finish?clock(p.finish-start):inactive(p)?'DNF':Math.floor(p.d)+' m')+'</span>'+p.name+'</li>').join('')+'</ol>'+back)}
 onkeydown=e=>{if(!run)return;if(e.code==='KeyC'&&!e.repeat)return changeView();if(e.key==='Escape')return home();if(e.code.startsWith('Arrow'))e.preventDefault();keys[e.code]=1}
@@ -158,6 +161,7 @@ if(invite)form(true,invite)
 
 $('#display').onclick=()=>{
  if(online)return
+ session++
  let low=window.vrLow,move=window.vrMotion
  panel('<small>VOLT RIDGE</small><h2>Graphics</h2><p id=renderer></p><button id=detail></button><button id=motion></button><p>Ultra enables higher resolution and dynamic shadows on supported GPUs. Performance reduces rendering load.</p><button class=primary id=apply>Apply settings</button>'+back)
  function describe(){
@@ -166,5 +170,5 @@ $('#display').onclick=()=>{
  $('#motion').textContent='Motion  /  '+(move?'Dynamic':'Reduced')}
  $('#detail').onclick=()=>{low=!low;describe()}
  $('#motion').onclick=()=>{move=!move;describe()}
- $('#apply').onclick=()=>{localStorage.vrDetail=low?'low':'high';localStorage.vrMotion=move?'on':'off';window.vrMotion=move;if(low!==window.vrLow)location.reload();else home()}
+ $('#apply').onclick=()=>{preferences.vrDetail=low?'low':'high';preferences.vrMotion=move?'on':'off';window.vrMotion=move;if(low!==window.vrLow)location.reload();else home()}
  describe()}
